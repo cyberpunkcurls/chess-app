@@ -2,7 +2,17 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>3D Chess Engine</title>
+  <title>Chess</title>
+
+<script>
+  const isMobile = /Android|iPhone|iPad|iPod|Opera Mini|IEMobile|WPDesktop/i.test(navigator.userAgent);
+
+  if (isMobile) {
+    window.location.href = "chess-app-mobile/index.html";
+  }
+</script>
+
+
   <link rel="stylesheet" href="style.css" />
 </head>
 
