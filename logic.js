@@ -192,16 +192,6 @@ const Logic = (function () {
 
     const isAI = mode === "ai";
 
-    // Player promotion UI
-    if (!isAI && piece.userData.role === "pawn") {
-      const lastRank = piece.userData.color === "white" ? 0 : 7;
-      if (to.r === lastRank) {
-        pendingUpdatePiece = { piece, r: to.r, f: to.f };
-        showUpdatePieceUI(piece.userData.color);
-        return;
-      }
-    }
-
     if (captured) captured.visible = false;
 
     recordUCIMove(from.r, from.f, to.r, to.f);
@@ -253,94 +243,109 @@ const Logic = (function () {
   // APPLY UCI MOVE (AI)
   // ============================================================
   function applyUCIMove(uci) {
-    if (gameOver) return;
+  if (gameOver) return;
 
-    const files = "abcdefgh";
-    const ranks = "87654321";
+  const files = "abcdefgh";
+  const ranks = "87654321";
 
-    const sf = files.indexOf(uci[0]);
-    const sr = ranks.indexOf(uci[1]);
-    const tf = files.indexOf(uci[2]);
-    const tr = ranks.indexOf(uci[3]);
+  const sf = files.indexOf(uci[0]);
+  const sr = ranks.indexOf(uci[1]);
+  const tf = files.indexOf(uci[2]);
+  const tr = ranks.indexOf(uci[3]);
 
-    if (sf < 0 || sr < 0 || tf < 0 || tr < 0) return;
+  if (sf < 0 || sr < 0 || tf < 0 || tr < 0) return;
 
-    const piece = board[sr]?.[sf];
-    if (!piece) return;
+  const piece = board[sr]?.[sf];
+  if (!piece) return;
 
-    const color = piece.userData.color;
-    const role  = piece.userData.role;
+  const color = piece.userData.color;
+  const role  = piece.userData.role;
 
-    // Castling (AI)
-    if (role === "king" && sr === tr && Math.abs(tf - sf) === 2) {
-      const rank = sr;
+  // Castling (AI)
+  if (role === "king" && sr === tr && Math.abs(tf - sf) === 2) {
+    const rank = sr;
 
-      // king-side
-      if (tf === 6 && sf === 4) {
-        const rook = board[rank][7];
-        if (rook && rook.userData.role === "rook") {
-          performMove(piece, rank, 6);
-          performMove(rook, rank, 5);
-          moved[color].king = true;
-          moved[color].rookH = true;
+    // king-side
+    if (tf === 6 && sf === 4) {
+      const rook = board[rank][7];
+      if (rook && rook.userData.role === "rook") {
+        performMove(piece, rank, 6);
+        performMove(rook, rank, 5);
+        moved[color].king = true;
+        moved[color].rookH = true;
 
-          recordUCIMove(sr, sf, tr, tf);
+        recordUCIMove(sr, sf, tr, tf);
 
-          const mv = buildMoveObject(piece, sr, sf, tr, tf, null);
-          mv.nextState = exportState();
-          moveObjects.push(mv);
-          lastMove = mv;
+        const mv = buildMoveObject(piece, sr, sf, tr, tf, null);
+        mv.nextState = exportState();
+        moveObjects.push(mv);
+        lastMove = mv;
 
-          currentTurn = currentTurn === "white" ? "black" : "white";
-          Board.highlightMove?.(sr, sf, tr, tf, "move");
+        currentTurn = currentTurn === "white" ? "black" : "white";
+        Board.highlightMove?.(sr, sf, tr, tf, "move");
 
-          if (typeof ChessAI !== "undefined" && ChessAI.engine) {
-            ChessAI.engine.postMessage("position startpos moves " + moveHistory.join(" "));
-          }
-          return;
+        if (typeof ChessAI !== "undefined" && ChessAI.engine) {
+          ChessAI.engine.postMessage("position startpos moves " + moveHistory.join(" "));
         }
-      }
-
-      // queen-side
-      if (tf === 2 && sf === 4) {
-        const rook = board[rank][0];
-        if (rook && rook.userData.role === "rook") {
-          performMove(piece, rank, 2);
-          performMove(rook, rank, 3);
-          moved[color].king = true;
-          moved[color].rookA = true;
-
-          recordUCIMove(sr, sf, tr, tf);
-
-          const mv = buildMoveObject(piece, sr, sf, tr, tf, null);
-          mv.nextState = exportState();
-          moveObjects.push(mv);
-          lastMove = mv;
-
-          currentTurn = currentTurn === "white" ? "black" : "white";
-          Board.highlightMove?.(sr, sf, tr, tf, "move");
-
-          if (typeof ChessAI !== "undefined" && ChessAI.engine) {
-            ChessAI.engine.postMessage("position startpos moves " + moveHistory.join(" "));
-          }
-          return;
-        }
+        return;
       }
     }
 
-    // Normal AI move
-    const captured = board[tr][tf] || null;
-    const mv = buildMoveObject(piece, sr, sf, tr, tf, captured);
-    commitMove(mv, captured ? "capture" : "ai");
+    // queen-side
+    if (tf === 2 && sf === 4) {
+      const rook = board[rank][0];
+      if (rook && rook.userData.role === "rook") {
+        performMove(piece, rank, 2);
+        performMove(rook, rank, 3);
+        moved[color].king = true;
+        moved[color].rookA = true;
 
-    // AI auto-promotion to queen
-    if (piece.userData.role === "pawn") {
-      const lastRank = piece.userData.color === "white" ? 0 : 7;
-      if (tr === lastRank) {
-        updatePawn(piece, "queen");
+        recordUCIMove(sr, sf, tr, tf);
+
+        const mv = buildMoveObject(piece, sr, sf, tr, tf, null);
+        mv.nextState = exportState();
+        moveObjects.push(mv);
+        lastMove = mv;
+
+        currentTurn = currentTurn === "white" ? "black" : "white";
+        Board.highlightMove?.(sr, sf, tr, tf, "move");
+
+        if (typeof ChessAI !== "undefined" && ChessAI.engine) {
+          ChessAI.engine.postMessage("position startpos moves " + moveHistory.join(" "));
+        }
+        return;
       }
     }
   }
+
+  // Normal AI move
+  const captured = board[tr][tf] || null;
+  const mv = buildMoveObject(piece, sr, sf, tr, tf, captured);
+  commitMove(mv, captured ? "capture" : "ai");
+
+  // ============================================================
+  // AI auto-promotion to queen + FIX UCI
+  // ============================================================
+  if (piece.userData.role === "pawn") {
+    const lastRank = piece.userData.color === "white" ? 0 : 7;
+    if (tr === lastRank) {
+
+      // Promote AFTER commitMove (board is now correct)
+      updatePawn(piece, "queen");
+
+      // Fix UCI: add 'q' to last move
+      if (moveHistory.length > 0) {
+        moveHistory[moveHistory.length - 1] += "q";
+      }
+
+      // Resync engine
+      if (typeof ChessAI !== "undefined" && ChessAI.engine) {
+        ChessAI.engine.postMessage("position startpos moves " + moveHistory.join(" "));
+      }
+    }
+  }
+}
+
 
   // ============================================================
   // UCI MOVE RECORD
