@@ -1,17 +1,5 @@
 // ============================================================
-// chess.ai.logic.js — AI/Logic Synchronization Layer (FINAL)
-// ============================================================
-//
-// This module ensures:
-//  - Stockfish ALWAYS matches Logic's board
-//  - AI moves are validated at 3 levels:
-//        1) UCI format
-//        2) Logic board occupancy
-//        3) Logic legality
-//  - AI auto‑repairs desync instantly
-//  - AI never plays from an empty square again
-//  - Win overlay ALWAYS shown on checkmate
-//
+// chess.ai.logic.js
 // ============================================================
 
 const AILogic = (function () {
