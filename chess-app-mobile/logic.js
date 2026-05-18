@@ -150,6 +150,7 @@ window.registerPlugin((ctx) => {
 
     lastMove = { from: { r: sr, c: sc }, to: { r: tr, c: tc }, color: piece.color };
 
+    // toggle turn
     currentTurn = currentTurn === "white" ? "black" : "white";
     ctx.game.turn = currentTurn === "white" ? "w" : "b";
     ctx.game.fen  = boardToFen(ctx.game.board, ctx.game.turn);
@@ -166,6 +167,23 @@ window.registerPlugin((ctx) => {
     const files = "abcdefgh";
     const ranks = "87654321";
 
+    // If engine forgot promotion suffix, auto-add "q"
+    if (uci.length === 4) {
+      const sc0 = files.indexOf(uci[0]);
+      const sr0 = ranks.indexOf(uci[1]);
+      const tc0 = files.indexOf(uci[2]);
+      const tr0 = ranks.indexOf(uci[3]);
+
+      const piece0 = pieceAt(sr0, sc0);
+      if (piece0 && piece0.role === "pawn") {
+        const isWhite = piece0.color === "white";
+        const promotionRow = isWhite ? 0 : 7;
+        if (tr0 === promotionRow) {
+          uci = uci + "q";
+        }
+      }
+    }
+
     const sc = files.indexOf(uci[0]);
     const sr = ranks.indexOf(uci[1]);
     const tc = files.indexOf(uci[2]);
@@ -179,10 +197,13 @@ window.registerPlugin((ctx) => {
     ctx.game.lastMoveColor = piece.color;
 
     applyBoardMove(sr, sc, tr, tc);
-    recordUCIMove(sr, sc, tr, tc);
+
+    // record full UCI (including promotion if present)
+    moveHistory.push(uci);
 
     lastMove = { from: { r: sr, c: sc }, to: { r: tr, c: tc }, color: piece.color };
 
+    // toggle turn
     currentTurn = currentTurn === "white" ? "black" : "white";
     ctx.game.turn = currentTurn === "white" ? "w" : "b";
     ctx.game.fen  = boardToFen(ctx.game.board, ctx.game.turn);
@@ -193,7 +214,7 @@ window.registerPlugin((ctx) => {
   // ------------------------------------------------------------
   function applyBoardMove(sr, sc, tr, tc) {
 
-    // ⭐ SINGLE SOURCE OF SNAPSHOT FOR UNDO/REDO ⭐
+    // snapshot for undo/redo
     if (ctx.history && typeof ctx.history.snapshot === "function") {
       ctx.history.snapshot();
     }
@@ -223,15 +244,13 @@ window.registerPlugin((ctx) => {
     board[tr][tc] = moving;
     board[sr][sc] = null;
 
-    // ------------------------------------------------------------
-    // ⭐ AI AUTO-PROMOTION (human promotion handled in UI)
-    // ------------------------------------------------------------
+    // AI / auto promotion (human promotion handled in UI)
     if (moving && moving.toLowerCase() === "p") {
       const isWhite = moving === "P";
       const promotionRow = isWhite ? 0 : 7;
 
       if (tr === promotionRow) {
-        board[tr][tc] = isWhite ? "Q" : "q"; // auto-queen for AI
+        board[tr][tc] = isWhite ? "Q" : "q"; // auto-queen
       }
     }
 

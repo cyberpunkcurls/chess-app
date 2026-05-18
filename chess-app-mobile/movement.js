@@ -26,13 +26,34 @@ window.registerPlugin((ctx) => {
   // HANDLE TAP
   // ------------------------------------------------------------
   function handleTap(r, c) {
+
+    // ------------------------------------------------------------
+    // BLOCK HUMAN INPUT DURING AI TURN
+    // ------------------------------------------------------------
+    const aiActive =
+      aiExists &&
+      typeof ctx.ai.isActive === "function" &&
+      ctx.ai.isActive();
+
+    if (aiActive) {
+      const aiColor = ctx.ai.getColor();
+      const aiTurnCode = aiColor === "white" ? "w" : "b";
+
+      if (ctx.game.turn === aiTurnCode) {
+        ctx.sound?.invalid?.();
+        return;
+      }
+    }
+
     const board = ctx.game.board;
     const piece = board[r][c];
 
     const turnIsWhite = ctx.game.turn === "w";
     const isWhitePiece = piece && piece === piece.toUpperCase();
 
+    // ------------------------------------------------------------
     // 1) SELECT
+    // ------------------------------------------------------------
     if (!selected) {
       if (!piece) {
         ctx.sound?.invalid?.();
@@ -41,21 +62,25 @@ window.registerPlugin((ctx) => {
 
       if ((turnIsWhite && isWhitePiece) || (!turnIsWhite && !isWhitePiece)) {
         selected = { r, c };
-        ctx.board.setHighlights([{ r, c, type: "pieces" }]); // hl-pieces
+        ctx.board.setHighlights([{ r, c, type: "pieces" }]);
       } else {
         ctx.sound?.invalid?.();
       }
       return;
     }
 
+    // ------------------------------------------------------------
     // 2) DESELECT
+    // ------------------------------------------------------------
     if (selected.r === r && selected.c === c) {
       selected = null;
       ctx.board.clearHighlights();
       return;
     }
 
+    // ------------------------------------------------------------
     // 3) SWITCH SELECTION
+    // ------------------------------------------------------------
     if (piece) {
       const isWhite = piece === piece.toUpperCase();
       if ((turnIsWhite && isWhite) || (!turnIsWhite && !isWhite)) {
@@ -65,7 +90,9 @@ window.registerPlugin((ctx) => {
       }
     }
 
+    // ------------------------------------------------------------
     // 4) TRY MOVE
+    // ------------------------------------------------------------
     const from = selected;
     const to = { r, c };
 
@@ -84,20 +111,24 @@ window.registerPlugin((ctx) => {
 
     selected = null;
 
+    // ------------------------------------------------------------
     // PROMOTION
+    // ------------------------------------------------------------
     if (isPawn && to.r === lastRank) {
       const moverColor = isWhitePawn ? "white" : "black";
 
-      const aiActive =
+      const aiActiveNow =
         aiExists &&
         typeof ctx.ai.isActive === "function" &&
         ctx.ai.isActive();
 
-      if (aiActive && ctx.ai.getColor() === moverColor) {
+      // AI promotion → auto-queen handled in logic.js
+      if (aiActiveNow && ctx.ai.getColor() === moverColor) {
         postMove(from, to, wasCapture);
         return;
       }
 
+      // Human promotion → show UI
       pendingPromotion = { from, to, wasCapture };
       ctx.ui?.showPromotionOverlay?.(moverColor, from, to);
       return;
@@ -162,7 +193,9 @@ window.registerPlugin((ctx) => {
       );
     }
 
-    // AI TURN
+    // ------------------------------------------------------------
+    // AI TURN (SAFE + SYNCED)
+    // ------------------------------------------------------------
     const aiActive =
       aiExists &&
       typeof ctx.ai.isActive === "function" &&
